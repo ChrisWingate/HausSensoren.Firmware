@@ -1,7 +1,7 @@
 #include <Arduino.h>
 
 #include "app/App.h"
-#include "debug/Debug.h"
+#include "debug/HausDebug.h"
 
 static App app;
 

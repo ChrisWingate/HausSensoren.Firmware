@@ -4,7 +4,7 @@
 #include <Wire.h>
 
 #include "../config/NodeConfig.h"
-#include "../debug/Debug.h"
+#include "../debug/HausDebug.h"
 #include "../protocol/Protocol.h"
 #include "../rs485/Rs485.h"
 #include "../sensors/Scd41Sensor.h"
