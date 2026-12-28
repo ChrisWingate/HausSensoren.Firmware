@@ -46,6 +46,7 @@ bool protocolParseRequest(const char* line, const char* nodeId, ProtocolRequest&
     if (line == nullptr || nodeId == nullptr || std::strncmp(line, "GET ", 4) != 0)
         return false;
 
+    // cursor points to the next unread character in the request line.
     const char* cursor = line + 4;
     char parsedNode[32];
     if (!parseToken(cursor, parsedNode, sizeof(parsedNode)))
@@ -83,6 +84,8 @@ bool protocolParseRequest(const char* line, const char* nodeId, ProtocolRequest&
         return true;
     }
 
+    // Convert the text resource name into an enum value that the rest of the
+    // application can compare without parsing text again.
     if (std::strcmp(resource, "climate") == 0)
         request.kind = ProtocolRequestKind::Climate;
     else if (std::strcmp(resource, "climate.co2") == 0)

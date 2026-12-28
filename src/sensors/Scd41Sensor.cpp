@@ -30,6 +30,8 @@ bool Scd41Sensor::begin()
 
 bool Scd41Sensor::read(SensorReading& reading)
 {
+    // Mark the output invalid first. It becomes valid only after the complete
+    // measurement has passed its checksum checks.
     reading.valid = false;
 
     Wire.beginTransmission(kAddress);
@@ -42,6 +44,7 @@ bool Scd41Sensor::read(SensorReading& reading)
     if (Wire.requestFrom(kAddress, static_cast<uint8_t>(9)) != 9)
         return false;
 
+    // The SCD41 sends three 2-byte values and one CRC byte after each value.
     uint8_t raw[9];
     for (uint8_t i = 0; i < 9; ++i)
         raw[i] = static_cast<uint8_t>(Wire.read());
@@ -53,6 +56,7 @@ bool Scd41Sensor::read(SensorReading& reading)
         return false;
     }
 
+    // Combine the two bytes of each value into one 16-bit number.
     const uint16_t co2 = static_cast<uint16_t>((raw[0] << 8) | raw[1]);
     const uint16_t rawTemperature = static_cast<uint16_t>((raw[3] << 8) | raw[4]);
     const uint16_t rawHumidity = static_cast<uint16_t>((raw[6] << 8) | raw[7]);
@@ -63,9 +67,4 @@ bool Scd41Sensor::read(SensorReading& reading)
     reading.temperatureC = -45.0f + 175.0f * rawTemperature / 65535.0f;
     reading.humidityPct = clampPercent(100.0f * rawHumidity / 65535.0f);
     return true;
-}
-
-SensorKind Scd41Sensor::kind() const
-{
-    return SensorKind::Scd41;
 }

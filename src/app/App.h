@@ -19,5 +19,6 @@ private:
     bool presenceReady_;
     unsigned long lastReadMs_;
 
+    void handleRequest(const char* line);
     void readSensorIfDue();
 };

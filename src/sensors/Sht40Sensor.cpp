@@ -28,6 +28,8 @@ bool Sht40Sensor::begin()
 
 bool Sht40Sensor::read(SensorReading& reading)
 {
+    // Mark the output invalid first. It becomes valid only after the complete
+    // measurement has passed its checksum checks.
     reading.valid = false;
 
     Wire.beginTransmission(kAddress);
@@ -40,6 +42,8 @@ bool Sht40Sensor::read(SensorReading& reading)
     if (Wire.requestFrom(kAddress, static_cast<uint8_t>(6)) != 6)
         return false;
 
+    // The SHT40 sends temperature and humidity as two 2-byte values, each
+    // followed by one CRC byte.
     uint8_t raw[6];
     for (uint8_t i = 0; i < 6; ++i)
         raw[i] = static_cast<uint8_t>(Wire.read());
@@ -50,6 +54,7 @@ bool Sht40Sensor::read(SensorReading& reading)
         return false;
     }
 
+    // Combine the two bytes of each value into one 16-bit number.
     const uint16_t rawTemperature = static_cast<uint16_t>((raw[0] << 8) | raw[1]);
     const uint16_t rawHumidity = static_cast<uint16_t>((raw[3] << 8) | raw[4]);
 
@@ -59,9 +64,4 @@ bool Sht40Sensor::read(SensorReading& reading)
     reading.temperatureC = -45.0f + 175.0f * rawTemperature / 65535.0f;
     reading.humidityPct = clampPercent(-6.0f + 125.0f * rawHumidity / 65535.0f);
     return true;
-}
-
-SensorKind Sht40Sensor::kind() const
-{
-    return SensorKind::Sht40;
 }

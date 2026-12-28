@@ -42,6 +42,8 @@ bool rs485PollLine(char* output, size_t outputSize)
             if (lineLength == 0)
                 continue;
 
+            // Add the string terminator so protocolParseRequest can use
+            // normal C string functions.
             output[lineLength] = '\0';
             lineLength = 0;
             return true;
