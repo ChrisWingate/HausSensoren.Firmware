@@ -24,9 +24,7 @@ bool Rs485Router::pollLine(
 
         if (binaryMode_)
         {
-            const firmware_update::FeedResult result =
-                firmwareUpdate.feedByte(byte);
-            if (result != firmware_update::FeedResult::None)
+            if (firmwareUpdate.feedByte(byte))
                 binaryMode_ = false;
             continue;
         }

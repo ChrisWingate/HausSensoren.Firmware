@@ -61,8 +61,7 @@ void setNodeId(Frame& frame, const char* nodeId)
 
 Frame makeBeginFrame(
     const char* nodeId,
-    uint32_t imageSize,
-    const char* version)
+    uint32_t imageSize)
 {
     Frame frame;
     frame.opcode = Opcode::Begin;
@@ -71,7 +70,6 @@ Frame makeBeginFrame(
     uint8_t sha256[32] = {};
     TEST_ASSERT_TRUE(buildBeginPayload(
         imageSize,
-        version,
         sha256,
         frame.payload,
         sizeof(frame.payload)));
@@ -144,13 +142,13 @@ void testRejectBadCrc()
 void testBeginDataCommit()
 {
     FakeBackend backend;
-    State state(backend, "wohnzimmer", "1.0.0", 1024, 100);
+    State state(backend, "wohnzimmer", 1024, 100);
 
-    Frame begin = makeBeginFrame("wohnzimmer", 4, "1.0.0");
+    Frame begin = makeBeginFrame("wohnzimmer", 4);
     StateResult result = state.handleFrame(begin, 10);
     TEST_ASSERT_TRUE(result.handled);
-    TEST_ASSERT_TRUE(result.response.success);
-    TEST_ASSERT_EQUAL_UINT32(0, result.response.nextOffset);
+    TEST_ASSERT_EQUAL(static_cast<int>(ErrorCode::None), static_cast<int>(result.errorCode));
+    TEST_ASSERT_EQUAL_UINT32(0, result.nextOffset);
 
     Frame data;
     data.opcode = Opcode::Data;
@@ -160,16 +158,15 @@ void testBeginDataCommit()
     std::memcpy(data.payload, "test", 4);
 
     result = state.handleFrame(data, 20);
-    TEST_ASSERT_TRUE(result.response.success);
-    TEST_ASSERT_EQUAL_UINT32(4, result.response.nextOffset);
+    TEST_ASSERT_EQUAL(static_cast<int>(ErrorCode::None), static_cast<int>(result.errorCode));
+    TEST_ASSERT_EQUAL_UINT32(4, result.nextOffset);
 
     Frame commit;
     commit.opcode = Opcode::Commit;
     setNodeId(commit, "wohnzimmer");
     result = state.handleFrame(commit, 30);
 
-    TEST_ASSERT_TRUE(result.response.success);
-    TEST_ASSERT_TRUE(state.restartRequested());
+    TEST_ASSERT_EQUAL(static_cast<int>(ErrorCode::None), static_cast<int>(result.errorCode));
     TEST_ASSERT_EQUAL_UINT32(4, backend.beginSize);
     TEST_ASSERT_EQUAL_UINT32(4, backend.writeLength);
     TEST_ASSERT_EQUAL_UINT32(1, backend.endCalls);
@@ -178,8 +175,8 @@ void testBeginDataCommit()
 void testWrongNodeIsIgnored()
 {
     FakeBackend backend;
-    State state(backend, "wohnzimmer", "1.0.0", 1024, 100);
-    Frame begin = makeBeginFrame("kueche", 4, "1.0.0");
+    State state(backend, "wohnzimmer", 1024, 100);
+    Frame begin = makeBeginFrame("kueche", 4);
 
     const StateResult result = state.handleFrame(begin, 10);
     TEST_ASSERT_FALSE(result.handled);
@@ -189,9 +186,11 @@ void testWrongNodeIsIgnored()
 void testOffsetMismatch()
 {
     FakeBackend backend;
-    State state(backend, "wohnzimmer", "1.0.0", 1024, 100);
-    Frame begin = makeBeginFrame("wohnzimmer", 4, "1.0.0");
-    TEST_ASSERT_TRUE(state.handleFrame(begin, 10).response.success);
+    State state(backend, "wohnzimmer", 1024, 100);
+    Frame begin = makeBeginFrame("wohnzimmer", 4);
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ErrorCode::None),
+        static_cast<int>(state.handleFrame(begin, 10).errorCode));
 
     Frame data;
     data.opcode = Opcode::Data;
@@ -201,38 +200,43 @@ void testOffsetMismatch()
     data.payload[0] = 0xAA;
 
     const StateResult result = state.handleFrame(data, 20);
-    TEST_ASSERT_FALSE(result.response.success);
+    TEST_ASSERT_NOT_EQUAL(
+        static_cast<int>(ErrorCode::None),
+        static_cast<int>(result.errorCode));
     TEST_ASSERT_EQUAL(
         static_cast<int>(ErrorCode::OffsetMismatch),
-        static_cast<int>(result.response.errorCode));
+        static_cast<int>(result.errorCode));
 }
 
-void testInvalidSizeAndVersion()
+void testInvalidSizeAndPayload()
 {
     FakeBackend backend;
-    State state(backend, "wohnzimmer", "1.0.0", 1024, 100);
+    State state(backend, "wohnzimmer", 1024, 100);
 
-    Frame tooLarge = makeBeginFrame("wohnzimmer", 1025, "1.0.0");
+    Frame tooLarge = makeBeginFrame("wohnzimmer", 1025);
     StateResult result = state.handleFrame(tooLarge, 10);
     TEST_ASSERT_EQUAL(
         static_cast<int>(ErrorCode::InvalidSize),
-        static_cast<int>(result.response.errorCode));
+        static_cast<int>(result.errorCode));
 
-    Frame wrongVersion = makeBeginFrame("wohnzimmer", 4, "2.0.0");
-    result = state.handleFrame(wrongVersion, 20);
+    Frame invalidPayload = makeBeginFrame("wohnzimmer", 4);
+    invalidPayload.payloadLength = 0;
+    result = state.handleFrame(invalidPayload, 20);
     TEST_ASSERT_EQUAL(
-        static_cast<int>(ErrorCode::InvalidVersion),
-        static_cast<int>(result.response.errorCode));
+        static_cast<int>(ErrorCode::InvalidFrame),
+        static_cast<int>(result.errorCode));
 }
 
 void testHashMismatch()
 {
     FakeBackend backend;
     backend.endResult = BackendResult::HashMismatch;
-    State state(backend, "wohnzimmer", "1.0.0", 1024, 100);
+    State state(backend, "wohnzimmer", 1024, 100);
 
-    Frame begin = makeBeginFrame("wohnzimmer", 4, "1.0.0");
-    TEST_ASSERT_TRUE(state.handleFrame(begin, 10).response.success);
+    Frame begin = makeBeginFrame("wohnzimmer", 4);
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ErrorCode::None),
+        static_cast<int>(state.handleFrame(begin, 10).errorCode));
 
     Frame data;
     data.opcode = Opcode::Data;
@@ -240,7 +244,9 @@ void testHashMismatch()
     data.payloadLength = 4;
     setNodeId(data, "wohnzimmer");
     std::memcpy(data.payload, "test", 4);
-    TEST_ASSERT_TRUE(state.handleFrame(data, 20).response.success);
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ErrorCode::None),
+        static_cast<int>(state.handleFrame(data, 20).errorCode));
 
     Frame commit;
     commit.opcode = Opcode::Commit;
@@ -249,22 +255,26 @@ void testHashMismatch()
 
     TEST_ASSERT_EQUAL(
         static_cast<int>(ErrorCode::HashMismatch),
-        static_cast<int>(result.response.errorCode));
+        static_cast<int>(result.errorCode));
     TEST_ASSERT_EQUAL_UINT32(1, backend.abortCalls);
 }
 
 void testTimeoutAborts()
 {
     FakeBackend backend;
-    State state(backend, "wohnzimmer", "1.0.0", 1024, 100);
-    Frame begin = makeBeginFrame("wohnzimmer", 4, "1.0.0");
-    TEST_ASSERT_TRUE(state.handleFrame(begin, 10).response.success);
+    State state(backend, "wohnzimmer", 1024, 100);
+    Frame begin = makeBeginFrame("wohnzimmer", 4);
+    TEST_ASSERT_EQUAL(
+        static_cast<int>(ErrorCode::None),
+        static_cast<int>(state.handleFrame(begin, 10).errorCode));
 
     const StateResult result = state.pollTimeout(110);
-    TEST_ASSERT_FALSE(result.response.success);
+    TEST_ASSERT_NOT_EQUAL(
+        static_cast<int>(ErrorCode::None),
+        static_cast<int>(result.errorCode));
     TEST_ASSERT_EQUAL(
         static_cast<int>(ErrorCode::Timeout),
-        static_cast<int>(result.response.errorCode));
+        static_cast<int>(result.errorCode));
     TEST_ASSERT_EQUAL_UINT32(1, backend.abortCalls);
     TEST_ASSERT_FALSE(state.isActive());
 }
@@ -287,7 +297,7 @@ int main(int, char**)
     RUN_TEST(testBeginDataCommit);
     RUN_TEST(testWrongNodeIsIgnored);
     RUN_TEST(testOffsetMismatch);
-    RUN_TEST(testInvalidSizeAndVersion);
+    RUN_TEST(testInvalidSizeAndPayload);
     RUN_TEST(testHashMismatch);
     RUN_TEST(testTimeoutAborts);
     return UNITY_END();

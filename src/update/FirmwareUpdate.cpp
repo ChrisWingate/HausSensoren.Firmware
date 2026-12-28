@@ -91,29 +91,27 @@ FirmwareUpdate::FirmwareUpdate()
     : state_(
           backend_,
           node_config::CONFIG_NODE_ID,
-          node_config::CONFIG_FIRMWARE_VERSION,
           node_config::FIRMWARE_MAX_SIZE,
           node_config::FIRMWARE_UPDATE_TIMEOUT_MS)
 {
 }
 
-FeedResult FirmwareUpdate::feedByte(uint8_t byte)
+bool FirmwareUpdate::feedByte(uint8_t byte)
 {
     parserLastActivityMs_ = millis();
     const ParserFeedResult parserResult = parser_.feedByte(byte);
 
     if (parserResult == ParserFeedResult::None)
-        return FeedResult::None;
+        return false;
 
     if (parserResult == ParserFeedResult::Invalid)
     {
         sendInvalidFrameResponse();
-        return FeedResult::Invalid;
+        return true;
     }
 
-    return handleFrame(parser_.frame())
-               ? FeedResult::Handled
-               : FeedResult::Ignored;
+    handleFrame(parser_.frame());
+    return true;
 }
 
 void FirmwareUpdate::poll()
@@ -129,8 +127,8 @@ void FirmwareUpdate::poll()
     }
 
     const StateResult result = state_.pollTimeout(nowMs);
-    if (result.responseNeeded)
-        sendResponse(0, result.response);
+    if (result.handled)
+        sendResponse(0, result.errorCode, result.nextOffset);
 }
 
 bool FirmwareUpdate::isActive() const
@@ -149,12 +147,11 @@ bool FirmwareUpdate::handleFrame(const Frame& frame)
     if (!result.handled)
         return false;
 
-    if (result.responseNeeded)
-        sendResponse(frame.sequence, result.response);
+    sendResponse(frame.sequence, result.errorCode, result.nextOffset);
 
-    if (state_.restartRequested())
+    if (frame.opcode == Opcode::Commit &&
+        result.errorCode == ErrorCode::None)
     {
-        state_.clearRestartRequest();
         delay(50);
         ESP.restart();
     }
@@ -164,15 +161,16 @@ bool FirmwareUpdate::handleFrame(const Frame& frame)
 
 void FirmwareUpdate::sendResponse(
     uint32_t sequence,
-    const Response& response)
+    ErrorCode errorCode,
+    uint32_t nextOffset)
 {
     uint8_t payload[ACK_PAYLOAD_SIZE];
-    payload[0] = response.success ? 0u : 1u;
-    payload[1] = static_cast<uint8_t>(response.errorCode);
-    payload[2] = static_cast<uint8_t>(response.nextOffset);
-    payload[3] = static_cast<uint8_t>(response.nextOffset >> 8);
-    payload[4] = static_cast<uint8_t>(response.nextOffset >> 16);
-    payload[5] = static_cast<uint8_t>(response.nextOffset >> 24);
+    payload[0] = errorCode == ErrorCode::None ? 0u : 1u;
+    payload[1] = static_cast<uint8_t>(errorCode);
+    payload[2] = static_cast<uint8_t>(nextOffset);
+    payload[3] = static_cast<uint8_t>(nextOffset >> 8);
+    payload[4] = static_cast<uint8_t>(nextOffset >> 16);
+    payload[5] = static_cast<uint8_t>(nextOffset >> 24);
 
     uint8_t frame[MAX_FRAME_SIZE];
     size_t frameLength = 0;
@@ -195,9 +193,6 @@ void FirmwareUpdate::sendResponse(
 
 void FirmwareUpdate::sendInvalidFrameResponse()
 {
-    Response response;
-    response.success = false;
-    response.errorCode = ErrorCode::InvalidFrame;
-    sendResponse(0, response);
+    sendResponse(0, ErrorCode::InvalidFrame, 0);
 }
 }

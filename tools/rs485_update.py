@@ -28,19 +28,14 @@ NODE_ID_SIZE = 32
 ERROR_NAMES = {
     0: "ok",
     1: "invalid_frame",
-    2: "wrong_node",
-    3: "invalid_size",
-    4: "invalid_version",
-    5: "hash_mismatch",
-    6: "begin_failed",
-    7: "offset_mismatch",
-    8: "write_failed",
-    9: "commit_failed",
-    10: "timeout",
-    11: "invalid_state",
-    12: "invalid_opcode",
-    13: "invalid_payload",
-    14: "activate_failed",
+    2: "invalid_size",
+    3: "hash_mismatch",
+    4: "begin_failed",
+    5: "offset_mismatch",
+    6: "write_failed",
+    7: "commit_failed",
+    8: "timeout",
+    9: "activate_failed",
 }
 
 
@@ -53,13 +48,6 @@ def node_id_bytes(node_id):
     if not 0 < len(encoded) < NODE_ID_SIZE:
         raise UpdateError("node id must be 1..31 ASCII characters")
     return encoded.ljust(NODE_ID_SIZE, b"\0")
-
-
-def version_bytes(version):
-    encoded = version.encode("ascii")
-    if not 0 < len(encoded) < 32:
-        raise UpdateError("firmware version must be 1..31 ASCII characters")
-    return encoded.ljust(32, b"\0")
 
 
 def build_frame(opcode, node_id, sequence, payload=b""):
@@ -153,10 +141,9 @@ def send_frame(serial_port, frame):
     serial_port.flush()
 
 
-def send_begin(serial_port, node_id, image_size, version, sha256, timeout):
+def send_begin(serial_port, node_id, image_size, sha256, timeout):
     payload = (
         struct.pack("<I", image_size)
-        + version_bytes(version)
         + sha256
     )
     send_frame(serial_port, build_frame(OP_BEGIN, node_id, 0, payload))
@@ -196,7 +183,6 @@ def update_firmware(args):
             serial_port,
             args.node,
             len(firmware),
-            args.version,
             sha256,
             args.timeout)
 
@@ -223,10 +209,6 @@ def parse_args():
     parser.add_argument("--port", required=True, help="serial port, e.g. COM7")
     parser.add_argument("--baud", type=int, default=9600)
     parser.add_argument("--node", required=True, help="target node id")
-    parser.add_argument(
-        "--version",
-        required=True,
-        help="firmware version, must match CONFIG_FIRMWARE_VERSION")
     parser.add_argument("--firmware", required=True, help="firmware.bin path")
     parser.add_argument(
         "--chunk-size",

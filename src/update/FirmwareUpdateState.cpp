@@ -7,12 +7,10 @@ namespace firmware_update
 State::State(
     Backend& backend,
     const char* nodeId,
-    const char* firmwareVersion,
     uint32_t maxImageSize,
     uint32_t timeoutMs)
     : backend_(backend),
       nodeId_(nodeId),
-      firmwareVersion_(firmwareVersion),
       maxImageSize_(maxImageSize),
       timeoutMs_(timeoutMs)
 {
@@ -38,23 +36,18 @@ StateResult State::handleFrame(const Frame& frame, uint32_t nowMs)
         expectedSize_ = 0;
 
         uint32_t imageSize = 0;
-        char firmwareVersion[32] = {};
         uint8_t sha256[32] = {};
         if (!parseBeginPayload(
                 frame.payload,
                 frame.payloadLength,
                 imageSize,
-                firmwareVersion,
                 sha256))
         {
-            return failure(ErrorCode::InvalidPayload, 0);
+            return failure(ErrorCode::InvalidFrame, 0);
         }
 
         if (imageSize == 0 || imageSize > maxImageSize_)
             return failure(ErrorCode::InvalidSize, 0);
-
-        if (!versionMatches(firmwareVersion))
-            return failure(ErrorCode::InvalidVersion, 0);
 
         const BackendResult result = backend_.begin(imageSize, sha256);
         if (result != BackendResult::Ok)
@@ -72,7 +65,7 @@ StateResult State::handleFrame(const Frame& frame, uint32_t nowMs)
     if (frame.opcode == Opcode::Data)
     {
         if (status_ != Status::Receiving)
-            return failure(ErrorCode::InvalidState, receivedSize_);
+            return failure(ErrorCode::InvalidFrame, receivedSize_);
 
         if (frame.sequence != receivedSize_)
             return failure(ErrorCode::OffsetMismatch, receivedSize_);
@@ -104,13 +97,13 @@ StateResult State::handleFrame(const Frame& frame, uint32_t nowMs)
             return failure(ErrorCode::OffsetMismatch, receivedSize_);
 
         if (status_ != Status::Receiving)
-            return failure(ErrorCode::InvalidState, receivedSize_);
+            return failure(ErrorCode::InvalidFrame, receivedSize_);
 
         if (frame.payloadLength != 0)
-            return failure(ErrorCode::InvalidPayload, receivedSize_);
+            return failure(ErrorCode::InvalidFrame, receivedSize_);
 
         if (receivedSize_ != expectedSize_)
-            return failure(ErrorCode::InvalidState, receivedSize_);
+            return failure(ErrorCode::InvalidFrame, receivedSize_);
 
         const BackendResult result = backend_.end();
         if (result != BackendResult::Ok)
@@ -126,8 +119,6 @@ StateResult State::handleFrame(const Frame& frame, uint32_t nowMs)
             return failure(ErrorCode::CommitFailed, receivedSize_);
         }
 
-        status_ = Status::Committed;
-        restartRequested_ = true;
         return success(receivedSize_);
     }
 
@@ -137,7 +128,7 @@ StateResult State::handleFrame(const Frame& frame, uint32_t nowMs)
             return failure(ErrorCode::OffsetMismatch, receivedSize_);
 
         if (frame.payloadLength != 0)
-            return failure(ErrorCode::InvalidPayload, receivedSize_);
+            return failure(ErrorCode::InvalidFrame, receivedSize_);
 
         if (status_ == Status::Receiving)
             backend_.abort();
@@ -148,7 +139,7 @@ StateResult State::handleFrame(const Frame& frame, uint32_t nowMs)
         return success(0);
     }
 
-    return failure(ErrorCode::InvalidOpcode, receivedSize_);
+    return failure(ErrorCode::InvalidFrame, receivedSize_);
 }
 
 StateResult State::pollTimeout(uint32_t nowMs)
@@ -171,24 +162,12 @@ bool State::isActive() const
     return status_ == Status::Receiving;
 }
 
-bool State::restartRequested() const
-{
-    return restartRequested_;
-}
-
-void State::clearRestartRequest()
-{
-    restartRequested_ = false;
-}
-
 StateResult State::success(uint32_t nextOffset)
 {
     StateResult result;
     result.handled = true;
-    result.responseNeeded = true;
-    result.response.success = true;
-    result.response.errorCode = ErrorCode::None;
-    result.response.nextOffset = nextOffset;
+    result.errorCode = ErrorCode::None;
+    result.nextOffset = nextOffset;
     return result;
 }
 
@@ -196,10 +175,8 @@ StateResult State::failure(ErrorCode errorCode, uint32_t nextOffset)
 {
     StateResult result;
     result.handled = true;
-    result.responseNeeded = true;
-    result.response.success = false;
-    result.response.errorCode = errorCode;
-    result.response.nextOffset = nextOffset;
+    result.errorCode = errorCode;
+    result.nextOffset = nextOffset;
     return result;
 }
 
@@ -216,24 +193,4 @@ bool State::isTargetNode(const Frame& frame) const
            frame.nodeId[nodeIdLength] == '\0';
 }
 
-bool State::versionMatches(const char* version) const
-{
-    if (firmwareVersion_ == nullptr || version == nullptr)
-        return false;
-
-    const size_t versionLength = std::strlen(firmwareVersion_);
-    if (versionLength >= 32 ||
-        std::memcmp(firmwareVersion_, version, versionLength) != 0)
-    {
-        return false;
-    }
-
-    for (size_t index = versionLength; index < 32; ++index)
-    {
-        if (version[index] != '\0')
-            return false;
-    }
-
-    return true;
-}
 }

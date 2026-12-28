@@ -30,9 +30,7 @@ bestehende `GET <node-id> <resource>`-Protokoll bleibt davon getrennt.
 ### Voraussetzungen
 
 - Die Firmware muss als `firmware.bin` aus einem PlatformIO-Build vorliegen.
-- Der Sender muss den aktuellen Node-ID und die Firmware-Version kennen.
-- Die aktuelle Firmware-Version ist `dev`, sofern sie nicht über
-  `FIRMWARE_VERSION` gesetzt wurde.
+- Der Sender muss die aktuelle Node-ID kennen.
 - Der RS485-Bus arbeitet derzeit mit 9600 Baud.
 - Der Update-Sender benötigt Python und `pyserial`:
 
@@ -47,13 +45,12 @@ python tools/rs485_update.py ^
   --port COM7 ^
   --baud 9600 ^
   --node wohnzimmer ^
-  --version dev ^
   --firmware .pio/build/seeed_xiao_esp32s3_wohnzimmer/firmware.bin
 ```
 
 Der Sender:
 
-1. sendet die Firmwaregröße, Version und SHA-256;
+1. sendet die Firmwaregröße und SHA-256;
 2. überträgt Datenblöcke mit jeweils höchstens 256 Byte;
 3. wartet nach jedem Block auf eine ACK-Antwort;
 4. prüft das vollständige Bild mit SHA-256;
@@ -81,7 +78,7 @@ Opcodes:
 
 | Opcode | Bedeutung |
 |---|---|
-| `0x01` | BEGIN: Größe, Version und SHA-256 |
+| `0x01` | BEGIN: Größe und SHA-256 |
 | `0x02` | DATA: Firmwareblock, Sequenz ist der Offset |
 | `0x03` | COMMIT: vollständiges Bild abschließen |
 | `0x04` | ABORT: laufendes Update abbrechen |
@@ -93,18 +90,14 @@ Die ACK-Nutzdaten sind sechs Byte: Status (`0` = erfolgreich), Fehlercode und
 | Code | Bedeutung |
 |---|---|
 | `1` | Ungültiger oder beschädigter Frame |
-| `3` | Ungültige Firmwaregröße |
-| `4` | Firmware-Version stimmt nicht |
-| `5` | SHA-256 stimmt nicht |
-| `6` | OTA-Begin fehlgeschlagen |
-| `7` | Offset stimmt nicht |
-| `8` | OTA-Schreiben fehlgeschlagen |
-| `9` | OTA-Abschluss fehlgeschlagen |
-| `10` | Update-Timeout |
-| `11` | Update in falschem Zustand |
-| `12` | Unbekannter Opcode |
-| `13` | Ungültige Nutzdaten |
-| `14` | OTA-Aktivierung fehlgeschlagen |
+| `2` | Ungültige Firmwaregröße |
+| `3` | SHA-256 stimmt nicht |
+| `4` | OTA-Begin fehlgeschlagen |
+| `5` | Offset stimmt nicht |
+| `6` | OTA-Schreiben fehlgeschlagen |
+| `7` | OTA-Abschluss fehlgeschlagen |
+| `8` | Update-Timeout |
+| `9` | OTA-Aktivierung fehlgeschlagen |
 
 CRC32 schützt einzelne Frames gegen Übertragungsfehler. SHA-256 schützt das
 vollständige Firmwarebild. Die aktuelle Implementierung ist kein

@@ -10,10 +10,6 @@
 #error "NODE_ID must be defined by the PlatformIO environment"
 #endif
 
-#ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "dev"
-#endif
-
 #if defined(SENSOR_SCD41) && defined(SENSOR_SHT40)
 #error "Only one sensor type can be selected"
 #elif !defined(SENSOR_SCD41) && !defined(SENSOR_SHT40)
@@ -26,7 +22,6 @@ namespace node_config
 // wiring of the node, not Arduino pin aliases. The mapping is documented in
 // hardware/Sensorknoten Small.kicad_sch.
 constexpr char CONFIG_NODE_ID[] = NODE_CONFIG_STRINGIFY(NODE_ID);
-constexpr char CONFIG_FIRMWARE_VERSION[] = FIRMWARE_VERSION;
 
 #if defined(SENSOR_SCD41)
 constexpr char SENSOR_NAME[] = "scd41";

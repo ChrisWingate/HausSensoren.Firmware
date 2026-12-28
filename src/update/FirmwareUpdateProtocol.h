@@ -10,7 +10,7 @@ constexpr uint8_t MAGIC_SECOND = 0x5A;
 constexpr uint8_t PROTOCOL_VERSION = 1;
 constexpr size_t NODE_ID_SIZE = 32;
 constexpr size_t MAX_PAYLOAD_SIZE = 256;
-constexpr size_t BEGIN_PAYLOAD_SIZE = 68;
+constexpr size_t BEGIN_PAYLOAD_SIZE = 36;
 constexpr size_t ACK_PAYLOAD_SIZE = 6;
 constexpr size_t HEADER_SIZE = 42;
 constexpr size_t CRC_SIZE = 4;
@@ -29,19 +29,14 @@ enum class ErrorCode : uint8_t
 {
     None = 0,
     InvalidFrame = 1,
-    WrongNode = 2,
-    InvalidSize = 3,
-    InvalidVersion = 4,
-    HashMismatch = 5,
-    BeginFailed = 6,
-    OffsetMismatch = 7,
-    WriteFailed = 8,
-    CommitFailed = 9,
-    Timeout = 10,
-    InvalidState = 11,
-    InvalidOpcode = 12,
-    InvalidPayload = 13,
-    ActivateFailed = 14
+    InvalidSize = 2,
+    HashMismatch = 3,
+    BeginFailed = 4,
+    OffsetMismatch = 5,
+    WriteFailed = 6,
+    CommitFailed = 7,
+    Timeout = 8,
+    ActivateFailed = 9
 };
 
 struct Frame
@@ -101,7 +96,6 @@ bool buildFrame(
 
 bool buildBeginPayload(
     uint32_t imageSize,
-    const char* firmwareVersion,
     const uint8_t sha256[32],
     uint8_t* output,
     size_t outputSize);
@@ -110,6 +104,5 @@ bool parseBeginPayload(
     const uint8_t* payload,
     size_t payloadLength,
     uint32_t& imageSize,
-    char firmwareVersion[32],
     uint8_t sha256[32]);
 }

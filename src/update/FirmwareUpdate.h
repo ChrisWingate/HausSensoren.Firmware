@@ -5,14 +5,6 @@
 
 namespace firmware_update
 {
-enum class FeedResult
-{
-    None,
-    Handled,
-    Ignored,
-    Invalid
-};
-
 class Esp32Backend final : public Backend
 {
 public:
@@ -27,7 +19,7 @@ class FirmwareUpdate
 public:
     FirmwareUpdate();
 
-    FeedResult feedByte(uint8_t byte);
+    bool feedByte(uint8_t byte);
     void poll();
     bool isActive() const;
     bool isParsingFrame() const;
@@ -41,7 +33,8 @@ private:
     bool handleFrame(const Frame& frame);
     void sendResponse(
         uint32_t sequence,
-        const Response& response);
+        ErrorCode errorCode,
+        uint32_t nextOffset);
     void sendInvalidFrameResponse();
 };
 }

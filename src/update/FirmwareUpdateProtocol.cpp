@@ -231,27 +231,19 @@ bool buildFrame(
 
 bool buildBeginPayload(
     uint32_t imageSize,
-    const char* firmwareVersion,
     const uint8_t sha256[32],
     uint8_t* output,
     size_t outputSize)
 {
-    if (firmwareVersion == nullptr ||
-        sha256 == nullptr ||
+    if (sha256 == nullptr ||
         output == nullptr ||
         outputSize < BEGIN_PAYLOAD_SIZE)
     {
         return false;
     }
 
-    const size_t versionLength = std::strlen(firmwareVersion);
-    if (versionLength >= 32)
-        return false;
-
     writeUint32LittleEndian(output, imageSize);
-    std::memcpy(output + 4, firmwareVersion, versionLength);
-    std::memset(output + 4 + versionLength, 0, 32 - versionLength);
-    std::memcpy(output + 36, sha256, 32);
+    std::memcpy(output + 4, sha256, 32);
 
     return true;
 }
@@ -260,11 +252,9 @@ bool parseBeginPayload(
     const uint8_t* payload,
     size_t payloadLength,
     uint32_t& imageSize,
-    char firmwareVersion[32],
     uint8_t sha256[32])
 {
     if (payload == nullptr ||
-        firmwareVersion == nullptr ||
         sha256 == nullptr ||
         payloadLength != BEGIN_PAYLOAD_SIZE)
     {
@@ -272,9 +262,7 @@ bool parseBeginPayload(
     }
 
     imageSize = readUint32LittleEndian(payload);
-    std::memcpy(firmwareVersion, payload + 4, 32);
-    firmwareVersion[31] = '\0';
-    std::memcpy(sha256, payload + 36, 32);
+    std::memcpy(sha256, payload + 4, 32);
 
     return true;
 }
