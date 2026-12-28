@@ -1,6 +1,6 @@
 #include <unity.h>
 
-#include "Protocol.h"
+#include "../../src/protocol/Protocol.h"
 
 namespace
 {
@@ -44,6 +44,8 @@ void testBuildScd41Response()
         "scd41",
         true,
         reading,
+        true,
+        PresenceReading(),
         response,
         sizeof(response)));
 
@@ -64,6 +66,8 @@ void testBuildInvalidRequestResponse()
         "scd41",
         true,
         SensorReading(),
+        true,
+        PresenceReading(),
         response,
         sizeof(response)));
 
@@ -84,11 +88,46 @@ void testBuildInfoErrorStatus()
         "scd41",
         false,
         SensorReading(),
+        false,
+        PresenceReading(),
         response,
         sizeof(response)));
 
     TEST_ASSERT_EQUAL_STRING(
         "{\"node\":\"wohnzimmer\",\"type\":\"info\",\"sensor\":\"scd41\",\"status\":\"error\"}",
+        response);
+}
+
+void testParsePresenceRequest()
+{
+    ProtocolRequest request;
+    TEST_ASSERT_TRUE(protocolParseRequest("GET wohnzimmer presence.detected", "wohnzimmer", request));
+    TEST_ASSERT_EQUAL(static_cast<int>(ProtocolRequestKind::PresenceDetected), static_cast<int>(request.kind));
+}
+
+void testBuildPresenceResponse()
+{
+    ProtocolRequest request;
+    TEST_ASSERT_TRUE(protocolParseRequest("GET wohnzimmer presence", "wohnzimmer", request));
+
+    PresenceReading presenceReading;
+    presenceReading.valid = true;
+    presenceReading.detected = true;
+
+    char response[192];
+    TEST_ASSERT_TRUE(protocolBuildResponse(
+        request,
+        "wohnzimmer",
+        "scd41",
+        true,
+        SensorReading(),
+        true,
+        presenceReading,
+        response,
+        sizeof(response)));
+
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"node\":\"wohnzimmer\",\"type\":\"presence\",\"present\":true}",
         response);
 }
 }
@@ -110,5 +149,7 @@ int main(int, char**)
     RUN_TEST(testBuildScd41Response);
     RUN_TEST(testBuildInvalidRequestResponse);
     RUN_TEST(testBuildInfoErrorStatus);
+    RUN_TEST(testParsePresenceRequest);
+    RUN_TEST(testBuildPresenceResponse);
     return UNITY_END();
 }

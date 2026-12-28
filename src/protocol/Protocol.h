@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 
+#include "../sensors/PresenceSensor.h"
 #include "../sensors/Sensor.h"
 
 enum class ProtocolRequestKind
@@ -12,6 +13,8 @@ enum class ProtocolRequestKind
     ClimateCo2,
     ClimateTemperature,
     ClimateHumidity,
+    Presence,
+    PresenceDetected,
     Info
 };
 
@@ -28,5 +31,7 @@ bool protocolBuildResponse(
     const char* sensorName,
     bool sensorReady,
     const SensorReading& reading,
+    bool presenceReady,
+    const PresenceReading& presenceReading,
     char* output,
     size_t outputSize);

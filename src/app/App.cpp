@@ -24,6 +24,7 @@ constexpr size_t kResponseSize = 192;
 App::App()
     : sensor_(&selectedSensor),
       sensorReady_(false),
+      presenceReady_(false),
       lastReadMs_(0)
 {
 }
@@ -32,6 +33,7 @@ void App::begin()
 {
     Wire.begin(node_config::kI2cSdaPin, node_config::kI2cSclPin);
     sensorReady_ = sensor_->begin();
+    presenceReady_ = presenceSensor_.begin();
     rs485Begin();
     lastReadMs_ = millis();
 }
@@ -44,6 +46,12 @@ void App::loop()
         ProtocolRequest request;
         if (protocolParseRequest(line, node_config::kNodeId, request))
         {
+            if (request.kind == ProtocolRequestKind::Presence ||
+                request.kind == ProtocolRequestKind::PresenceDetected)
+            {
+                presenceSensor_.read(presenceReading_);
+            }
+
             char response[kResponseSize];
             const bool built = protocolBuildResponse(
                 request,
@@ -51,6 +59,8 @@ void App::loop()
                 node_config::kSensorName,
                 sensorReady_,
                 reading_,
+                presenceReady_,
+                presenceReading_,
                 response,
                 sizeof(response));
 

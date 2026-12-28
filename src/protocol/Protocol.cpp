@@ -91,6 +91,10 @@ bool protocolParseRequest(const char* line, const char* nodeId, ProtocolRequest&
         request.kind = ProtocolRequestKind::ClimateTemperature;
     else if (std::strcmp(resource, "climate.humidity") == 0)
         request.kind = ProtocolRequestKind::ClimateHumidity;
+    else if (std::strcmp(resource, "presence") == 0)
+        request.kind = ProtocolRequestKind::Presence;
+    else if (std::strcmp(resource, "presence.detected") == 0)
+        request.kind = ProtocolRequestKind::PresenceDetected;
     else if (std::strcmp(resource, "info") == 0)
         request.kind = ProtocolRequestKind::Info;
     else
@@ -105,6 +109,8 @@ bool protocolBuildResponse(
     const char* sensorName,
     bool sensorReady,
     const SensorReading& reading,
+    bool presenceReady,
+    const PresenceReading& presenceReading,
     char* output,
     size_t outputSize)
 {
@@ -125,6 +131,21 @@ bool protocolBuildResponse(
             nodeId,
             sensorName,
             sensorReady ? "ok" : "error");
+        return length >= 0 && static_cast<size_t>(length) < outputSize;
+    }
+
+    if (request.kind == ProtocolRequestKind::Presence ||
+        request.kind == ProtocolRequestKind::PresenceDetected)
+    {
+        if (!presenceReady || !presenceReading.valid)
+            return appendError(nodeId, "presence_unavailable", output, outputSize);
+
+        const int length = std::snprintf(
+            output,
+            outputSize,
+            "{\"node\":\"%s\",\"type\":\"presence\",\"present\":%s}",
+            nodeId,
+            presenceReading.detected ? "true" : "false");
         return length >= 0 && static_cast<size_t>(length) < outputSize;
     }
 
@@ -193,6 +214,8 @@ bool protocolBuildResponse(
             reading.humidityPct);
         break;
 
+    case ProtocolRequestKind::Presence:
+    case ProtocolRequestKind::PresenceDetected:
     case ProtocolRequestKind::None:
     case ProtocolRequestKind::Invalid:
     case ProtocolRequestKind::Info:
