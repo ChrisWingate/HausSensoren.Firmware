@@ -51,10 +51,12 @@ void App::begin()
 void App::loop()
 {
     char line[LINE_SIZE];
-    if (rs485PollLine(line, sizeof(line)))
+    if (rs485Router_.pollLine(line, sizeof(line), firmwareUpdate_))
         handleRequest(line);
 
-    readSensorIfDue();
+    firmwareUpdate_.poll();
+    if (!firmwareUpdate_.isActive())
+        readSensorIfDue();
 }
 
 void App::handleRequest(const char* line)

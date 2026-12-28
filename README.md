@@ -22,6 +22,95 @@ GET <node-id> <resource>
 Für einen anderen Knoten wird keine Antwort gesendet. Eine unbekannte oder
 unvollständige Resource erzeugt eine Fehlerantwort.
 
+## Firmware-Update über RS485
+
+Firmwarebilder werden über ein separates binäres Protokoll übertragen. Das
+bestehende `GET <node-id> <resource>`-Protokoll bleibt davon getrennt.
+
+### Voraussetzungen
+
+- Die Firmware muss als `firmware.bin` aus einem PlatformIO-Build vorliegen.
+- Der Sender muss den aktuellen Node-ID und die Firmware-Version kennen.
+- Die aktuelle Firmware-Version ist `dev`, sofern sie nicht über
+  `FIRMWARE_VERSION` gesetzt wurde.
+- Der RS485-Bus arbeitet derzeit mit 9600 Baud.
+- Der Update-Sender benötigt Python und `pyserial`:
+
+```text
+pip install -r tools/requirements.txt
+```
+
+### Update starten
+
+```text
+python tools/rs485_update.py ^
+  --port COM7 ^
+  --baud 9600 ^
+  --node wohnzimmer ^
+  --version dev ^
+  --firmware .pio/build/seeed_xiao_esp32s3_wohnzimmer/firmware.bin
+```
+
+Der Sender:
+
+1. sendet die Firmwaregröße, Version und SHA-256;
+2. überträgt Datenblöcke mit jeweils höchstens 256 Byte;
+3. wartet nach jedem Block auf eine ACK-Antwort;
+4. prüft das vollständige Bild mit SHA-256;
+5. aktiviert die neue OTA-Partition und startet den Knoten neu.
+
+Ein Update kann auf jedem Knoten nur für seine eigene Node-ID gestartet werden.
+Andere Knoten ignorieren diese Frames. Während eines aktiven Updates werden
+periodische Sensorablesungen pausiert. Nach Abbruch oder Timeout kehrt der
+Knoten automatisch zum normalen Sensorbetrieb zurück.
+
+### Update-Protokoll
+
+Jeder Frame enthält:
+
+- Synchronisationsbytes `A5 5A`;
+- Protokollversion;
+- Opcode;
+- 32-Byte-Ziel-Node-ID;
+- 32-Bit-Sequenz bzw. Offset;
+- Nutzdatenlänge;
+- Nutzdaten;
+- CRC32 über alle vorhergehenden Framebytes.
+
+Opcodes:
+
+| Opcode | Bedeutung |
+|---|---|
+| `0x01` | BEGIN: Größe, Version und SHA-256 |
+| `0x02` | DATA: Firmwareblock, Sequenz ist der Offset |
+| `0x03` | COMMIT: vollständiges Bild abschließen |
+| `0x04` | ABORT: laufendes Update abbrechen |
+| `0x10` | ACK/NACK: Status, Fehlercode und nächster Offset |
+
+Die ACK-Nutzdaten sind sechs Byte: Status (`0` = erfolgreich), Fehlercode und
+32-Bit-Nächster-Offset. Fehlercodes:
+
+| Code | Bedeutung |
+|---|---|
+| `1` | Ungültiger oder beschädigter Frame |
+| `3` | Ungültige Firmwaregröße |
+| `4` | Firmware-Version stimmt nicht |
+| `5` | SHA-256 stimmt nicht |
+| `6` | OTA-Begin fehlgeschlagen |
+| `7` | Offset stimmt nicht |
+| `8` | OTA-Schreiben fehlgeschlagen |
+| `9` | OTA-Abschluss fehlgeschlagen |
+| `10` | Update-Timeout |
+| `11` | Update in falschem Zustand |
+| `12` | Unbekannter Opcode |
+| `13` | Ungültige Nutzdaten |
+| `14` | OTA-Aktivierung fehlgeschlagen |
+
+CRC32 schützt einzelne Frames gegen Übertragungsfehler. SHA-256 schützt das
+vollständige Firmwarebild. Die aktuelle Implementierung ist kein
+Authentifizierungsmechanismus: Ein nicht vertrauenswürdiger Bus benötigt
+zusätzlich eine digitale Signatur.
+
 ## Unterstützte Requests
 
 ### Klimadaten

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 #define NODE_CONFIG_STRINGIFY_INNER(value) #value
@@ -7,6 +8,10 @@
 
 #ifndef NODE_ID
 #error "NODE_ID must be defined by the PlatformIO environment"
+#endif
+
+#ifndef FIRMWARE_VERSION
+#define FIRMWARE_VERSION "dev"
 #endif
 
 #if defined(SENSOR_SCD41) && defined(SENSOR_SHT40)
@@ -21,6 +26,7 @@ namespace node_config
 // wiring of the node, not Arduino pin aliases. The mapping is documented in
 // hardware/Sensorknoten Small.kicad_sch.
 constexpr char CONFIG_NODE_ID[] = NODE_CONFIG_STRINGIFY(NODE_ID);
+constexpr char CONFIG_FIRMWARE_VERSION[] = FIRMWARE_VERSION;
 
 #if defined(SENSOR_SCD41)
 constexpr char SENSOR_NAME[] = "scd41";
@@ -38,6 +44,10 @@ constexpr int RS485_TX_PIN = 5;
 // HIGH selects send mode. Rs485.cpp switches it around every response.
 constexpr int RS485_DIRECTION_PIN = 3;
 constexpr unsigned long RS485_BAUD_RATE = 9600;
+
+constexpr size_t FIRMWARE_MAX_SIZE = 0x330000;
+constexpr uint32_t FIRMWARE_UPDATE_TIMEOUT_MS = 600000;
+constexpr uint32_t FIRMWARE_FRAME_TIMEOUT_MS = 2000;
 
 // I2C pins for the climate sensor. The schema connects I2C_SDA to D8_GPIO7
 // and I2C_SCL to D9_GPIO8. Wire.begin() uses these GPIOs.
