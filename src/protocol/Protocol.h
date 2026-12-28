@@ -2,8 +2,8 @@
 
 #include <stddef.h>
 
+#include "../sensors/ClimateReading.h"
 #include "../sensors/PresenceSensor.h"
-#include "../sensors/Sensor.h"
 
 enum class ProtocolRequestKind
 {

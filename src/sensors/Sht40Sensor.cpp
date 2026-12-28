@@ -7,8 +7,8 @@
 
 namespace
 {
-constexpr uint8_t kAddress = 0x44;
-constexpr uint8_t kMeasureCommand = 0xFD;
+constexpr uint8_t ADDRESS = 0x44;
+constexpr uint8_t MEASURE_COMMAND = 0xFD;
 
 float clampPercent(float value)
 {
@@ -22,7 +22,7 @@ float clampPercent(float value)
 
 bool Sht40Sensor::begin()
 {
-    Wire.beginTransmission(kAddress);
+    Wire.beginTransmission(ADDRESS);
     return Wire.endTransmission() == 0;
 }
 
@@ -32,14 +32,14 @@ bool Sht40Sensor::read(SensorReading& reading)
     // measurement has passed its checksum checks.
     reading.valid = false;
 
-    Wire.beginTransmission(kAddress);
-    Wire.write(kMeasureCommand);
+    Wire.beginTransmission(ADDRESS);
+    Wire.write(MEASURE_COMMAND);
     if (Wire.endTransmission() != 0)
         return false;
 
     delay(20);
 
-    if (Wire.requestFrom(kAddress, static_cast<uint8_t>(6)) != 6)
+    if (Wire.requestFrom(ADDRESS, static_cast<uint8_t>(6)) != 6)
         return false;
 
     // The SHT40 sends temperature and humidity as two 2-byte values, each

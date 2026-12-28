@@ -12,13 +12,13 @@ bool lineOverflow = false;
 
 void rs485Begin()
 {
-    pinMode(node_config::kRs485DirectionPin, OUTPUT);
-    digitalWrite(node_config::kRs485DirectionPin, LOW);
+    pinMode(node_config::RS485_DIRECTION_PIN, OUTPUT);
+    digitalWrite(node_config::RS485_DIRECTION_PIN, LOW);
     Serial1.begin(
-        node_config::kRs485BaudRate,
+        node_config::RS485_BAUD_RATE,
         SERIAL_8N1,
-        node_config::kRs485RxPin,
-        node_config::kRs485TxPin);
+        node_config::RS485_RX_PIN,
+        node_config::RS485_TX_PIN);
 }
 
 bool rs485PollLine(char* output, size_t outputSize)
@@ -67,10 +67,10 @@ bool rs485PollLine(char* output, size_t outputSize)
 
 void rs485Send(const char* message)
 {
-    digitalWrite(node_config::kRs485DirectionPin, HIGH);
+    digitalWrite(node_config::RS485_DIRECTION_PIN, HIGH);
     Serial1.print(message);
     Serial1.print('\n');
     Serial1.flush();
     delayMicroseconds(50);
-    digitalWrite(node_config::kRs485DirectionPin, LOW);
+    digitalWrite(node_config::RS485_DIRECTION_PIN, LOW);
 }

@@ -6,13 +6,13 @@
 
 bool PresenceSensor::begin()
 {
-    pinMode(node_config::kRadarPresencePin, INPUT);
+    pinMode(node_config::RADAR_PRESENCE_PIN, INPUT);
     return true;
 }
 
 bool PresenceSensor::read(PresenceReading& reading)
 {
     reading.valid = true;
-    reading.detected = digitalRead(node_config::kRadarPresencePin) == HIGH;
+    reading.detected = digitalRead(node_config::RADAR_PRESENCE_PIN) == HIGH;
     return true;
 }

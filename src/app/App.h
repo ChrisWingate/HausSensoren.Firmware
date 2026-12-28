@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../sensors/Sensor.h"
+#include "../sensors/ClimateReading.h"
 #include "../sensors/PresenceSensor.h"
 
 class App
@@ -11,10 +11,11 @@ public:
     void loop();
 
 private:
-    Sensor* sensor_;
     SensorReading reading_;
-    PresenceSensor presenceSensor_;
     PresenceReading presenceReading_;
+#if defined(SENSOR_PRESENCE)
+    PresenceSensor presenceSensor_;
+#endif
     bool sensorReady_;
     bool presenceReady_;
     unsigned long lastReadMs_;

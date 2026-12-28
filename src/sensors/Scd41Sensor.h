@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Sensor.h"
+#include "ClimateReading.h"
 
-class Scd41Sensor final : public Sensor
+class Scd41Sensor
 {
 public:
-    bool begin() override;
-    bool read(SensorReading& reading) override;
+    bool begin();
+    bool read(SensorReading& reading);
 };

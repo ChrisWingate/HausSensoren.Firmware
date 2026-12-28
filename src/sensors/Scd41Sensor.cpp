@@ -7,9 +7,9 @@
 
 namespace
 {
-constexpr uint8_t kAddress = 0x62;
-constexpr uint8_t kStartPeriodicMeasurement[] = {0x21, 0xB1};
-constexpr uint8_t kReadMeasurement[] = {0xEC, 0x05};
+constexpr uint8_t ADDRESS = 0x62;
+constexpr uint8_t START_PERIODIC_MEASUREMENT[] = {0x21, 0xB1};
+constexpr uint8_t READ_MEASUREMENT[] = {0xEC, 0x05};
 
 float clampPercent(float value)
 {
@@ -23,8 +23,8 @@ float clampPercent(float value)
 
 bool Scd41Sensor::begin()
 {
-    Wire.beginTransmission(kAddress);
-    Wire.write(kStartPeriodicMeasurement, sizeof(kStartPeriodicMeasurement));
+    Wire.beginTransmission(ADDRESS);
+    Wire.write(START_PERIODIC_MEASUREMENT, sizeof(START_PERIODIC_MEASUREMENT));
     return Wire.endTransmission() == 0;
 }
 
@@ -34,14 +34,14 @@ bool Scd41Sensor::read(SensorReading& reading)
     // measurement has passed its checksum checks.
     reading.valid = false;
 
-    Wire.beginTransmission(kAddress);
-    Wire.write(kReadMeasurement, sizeof(kReadMeasurement));
+    Wire.beginTransmission(ADDRESS);
+    Wire.write(READ_MEASUREMENT, sizeof(READ_MEASUREMENT));
     if (Wire.endTransmission() != 0)
         return false;
 
     delay(1);
 
-    if (Wire.requestFrom(kAddress, static_cast<uint8_t>(9)) != 9)
+    if (Wire.requestFrom(ADDRESS, static_cast<uint8_t>(9)) != 9)
         return false;
 
     // The SCD41 sends three 2-byte values and one CRC byte after each value.

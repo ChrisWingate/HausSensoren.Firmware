@@ -17,25 +17,25 @@
 
 namespace node_config
 {
-constexpr char kNodeId[] = NODE_CONFIG_STRINGIFY(NODE_ID);
+constexpr char CONFIG_NODE_ID[] = NODE_CONFIG_STRINGIFY(NODE_ID);
 
 #if defined(SENSOR_SCD41)
-constexpr char kSensorName[] = "scd41";
+constexpr char SENSOR_NAME[] = "scd41";
 #else
-constexpr char kSensorName[] = "sht40";
+constexpr char SENSOR_NAME[] = "sht40";
 #endif
 
-constexpr int kRs485RxPin = 6;
-constexpr int kRs485TxPin = 5;
-constexpr int kRs485DirectionPin = 3;
-constexpr unsigned long kRs485BaudRate = 9600;
+constexpr int RS485_RX_PIN = 6;
+constexpr int RS485_TX_PIN = 5;
+constexpr int RS485_DIRECTION_PIN = 3;
+constexpr unsigned long RS485_BAUD_RATE = 9600;
 
-constexpr int kI2cSdaPin = 7;
-constexpr int kI2cSclPin = 8;
+constexpr int I2C_SDA_PIN = 7;
+constexpr int I2C_SCL_PIN = 8;
 
-constexpr int kRadarRxPin = 2;
-constexpr int kRadarTxPin = 4;
-constexpr int kRadarPresencePin = 9;
+constexpr int RADAR_RX_PIN = 2;
+constexpr int RADAR_TX_PIN = 4;
+constexpr int RADAR_PRESENCE_PIN = 9;
 
-constexpr unsigned long kClimateReadIntervalMs = 5000;
+constexpr unsigned long CLIMATE_READ_INTERVAL_MS = 5000;
 }
