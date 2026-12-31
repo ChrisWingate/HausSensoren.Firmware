@@ -52,7 +52,15 @@ void App::loop()
 {
     char line[LINE_SIZE];
     if (rs485Router_.pollLine(line, sizeof(line), firmwareUpdate_))
+    {
+        DEBUG_PRINT("RS485 RX hex:");
+        for (const char* byte = line; *byte != '\0'; ++byte)
+            DEBUG_PRINT(" %02X", static_cast<unsigned char>(*byte));
+        DEBUG_PRINTLN("");
+        DEBUG_PRINT("RS485 RX line: ");
+        DEBUG_PRINTLN(line);
         handleRequest(line);
+    }
 
     firmwareUpdate_.poll();
     if (!firmwareUpdate_.isActive())
