@@ -4,10 +4,12 @@
 #include <Wire.h>
 
 #include "Crc8.h"
+#include "../debug/HausDebug.h"
 
 namespace
 {
 constexpr uint8_t ADDRESS = 0x62;
+constexpr uint8_t STOP_PERIODIC_MEASUREMENT[] = {0x3F, 0x86};
 constexpr uint8_t START_PERIODIC_MEASUREMENT[] = {0x21, 0xB1};
 constexpr uint8_t READ_MEASUREMENT[] = {0xEC, 0x05};
 
@@ -24,8 +26,26 @@ float clampPercent(float value)
 bool Scd41Sensor::begin()
 {
     Wire.beginTransmission(ADDRESS);
+    uint8_t probeError = Wire.endTransmission();
+    DEBUG_PRINT("SCD41 I2C address 0x62: ");
+    DEBUG_PRINTLN(probeError == 0 ? "ack" : "no ack");
+    if (probeError != 0)
+        return false;
+
+    Wire.beginTransmission(ADDRESS);
+    Wire.write(STOP_PERIODIC_MEASUREMENT, sizeof(STOP_PERIODIC_MEASUREMENT));
+    uint8_t stopError = Wire.endTransmission();
+    DEBUG_PRINT("SCD41 stop periodic measurement: ");
+    DEBUG_PRINTLN(stopError == 0 ? "ack" : "no ack");
+    if (stopError == 0)
+        delay(500);
+
+    Wire.beginTransmission(ADDRESS);
     Wire.write(START_PERIODIC_MEASUREMENT, sizeof(START_PERIODIC_MEASUREMENT));
-    return Wire.endTransmission() == 0;
+    uint8_t startError = Wire.endTransmission();
+    DEBUG_PRINT("SCD41 start periodic measurement: ");
+    DEBUG_PRINTLN(startError == 0 ? "ack" : "no ack");
+    return startError == 0;
 }
 
 bool Scd41Sensor::read(SensorReading& reading)
