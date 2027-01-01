@@ -1,7 +1,8 @@
 #include "Rs485Router.h"
 
-#include "Rs485.h"
+#include <Arduino.h>
 
+#include "Rs485.h"
 #include "../update/FirmwareUpdateProtocol.h"
 
 Rs485Router::Rs485Router()
@@ -16,60 +17,43 @@ bool Rs485Router::pollLine(
     if (output == nullptr || outputSize < 2)
         return false;
 
-    uint8_t byte = 0;
-    while (rs485PollByte(byte))
-    {
-        if (binaryMode_ && !firmwareUpdate.isParsingFrame())
-            binaryMode_ = false;
+    if (!Serial1.available())
+        return false;
 
-        if (binaryMode_)
+    if (binaryMode_ ||
+        Serial1.peek() == firmware_update::MAGIC_FIRST)
+    {
+        binaryMode_ = true;
+        while (Serial1.available())
         {
+            const uint8_t byte =
+                static_cast<uint8_t>(Serial1.read());
             if (firmwareUpdate.feedByte(byte))
                 binaryMode_ = false;
-            continue;
         }
-
-        if (byte == firmware_update::MAGIC_FIRST)
-        {
-            binaryMode_ = true;
-            lineLength_ = 0;
-            lineOverflow_ = false;
-            firmwareUpdate.feedByte(byte);
-            continue;
-        }
-
-        if (firmwareUpdate.isActive())
-            continue;
-
-        if (byte == '\r' || byte == '\n')
-        {
-            if (lineOverflow_)
-            {
-                lineOverflow_ = false;
-                lineLength_ = 0;
-                continue;
-            }
-
-            if (lineLength_ == 0)
-                continue;
-
-            output[lineLength_] = '\0';
-            lineLength_ = 0;
-            return true;
-        }
-
-        if (lineOverflow_)
-            continue;
-
-        if (lineLength_ + 1 >= outputSize)
-        {
-            lineOverflow_ = true;
-            lineLength_ = 0;
-            continue;
-        }
-
-        output[lineLength_++] = static_cast<char>(byte);
+        return false;
     }
 
-    return false;
+    if (firmwareUpdate.isActive())
+    {
+        uint8_t byte = 0;
+        while (rs485PollByte(byte))
+            firmwareUpdate.feedByte(byte);
+        return false;
+    }
+
+    const size_t length = Serial1.readBytesUntil(
+        '\n',
+        output,
+        outputSize - 1);
+
+    if (length == 0)
+        return false;
+
+    if (length > 0 && output[length - 1] == '\r')
+        output[length - 1] = '\0';
+    else
+        output[length] = '\0';
+
+    return true;
 }

@@ -45,6 +45,6 @@ void rs485SendBytes(const uint8_t* data, size_t length)
     Serial1.write(data, length);
     Serial1.write('\n');
     Serial1.flush();
-    delayMicroseconds(50);
+    delayMicroseconds(200);
     digitalWrite(node_config::RS485_DIRECTION_PIN, LOW);
 }
